@@ -8,6 +8,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="壬生化計画">
+<script type="importmap">
+{ "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.1/build/three.module.min.js" } }
+</script>
 <style>
   :root{
     --bg:#17181A; --panel:#212326; --line:#33363B;
@@ -26,11 +29,11 @@
   .eyebrow{color:var(--amber);font-size:13px;}
   h1{font-size:34px;line-height:1.1;margin:4px 0 2px;}
   .sub{color:var(--dim);font-size:13px;margin-bottom:20px;}
-  .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:24px;}
-  .stat{background:var(--panel);border:1px solid var(--line);padding:12px 8px;text-align:center;}
-  .stat b{display:block;font-size:26px;color:var(--amber);}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:24px;}
+  .stat{background:var(--panel);border:1px solid var(--line);padding:12px 4px;text-align:center;}
+  .stat b{display:block;font-size:22px;color:var(--amber);}
   .stat b.done{color:var(--green);}
-  .stat span{font-size:11px;color:var(--dim);letter-spacing:.1em;}
+  .stat span{font-size:10px;color:var(--dim);letter-spacing:.08em;}
   .sec{font-size:13px;color:var(--dim);border-bottom:1px solid var(--line);padding-bottom:6px;margin:28px 0 12px;}
   .sec:first-of-type{margin-top:0;}
   .card{background:var(--panel);border:1px solid var(--line);padding:12px;margin-bottom:10px;}
@@ -56,11 +59,93 @@
   .hist{display:flex;justify-content:space-between;align-items:center;background:var(--panel);border:1px solid var(--line);padding:10px 12px;margin-bottom:6px;}
   .hist .d{font-size:13px;font-weight:700;}
   .hist .detail{font-size:11px;color:var(--dim);}
+  .hist .kcal{font-size:11px;color:var(--amber);}
   .hist button{background:none;border:1px solid var(--line);color:var(--dim);font-size:11px;padding:4px 8px;cursor:pointer;}
+
+  /* ---- 3D trainer ---- */
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px;}
+  .chip{
+    background:var(--panel);border:1px solid var(--line);color:var(--dim);
+    font-size:12px;padding:8px 10px;cursor:pointer;letter-spacing:.06em;
+  }
+  .chip.on{background:var(--amber);border-color:var(--amber);color:#17181A;font-weight:700;}
+  #viewer{
+    position:relative;height:300px;background:#1B1D20;border:1px solid var(--line);
+    margin-bottom:10px;overflow:hidden;
+  }
+  #viewer canvas{display:block;width:100%;height:100%;}
+  #ovl{
+    position:absolute;inset:0;display:flex;flex-direction:column;
+    align-items:center;justify-content:center;pointer-events:none;
+  }
+  #ovlBig{
+    font-size:72px;color:var(--amber);text-shadow:0 2px 12px rgba(0,0,0,.6);
+    font-family:'Arial Black',sans-serif;letter-spacing:.1em;display:none;
+  }
+  #ovlBig.rest{color:var(--bone);font-size:56px;}
+  #fallback{
+    position:absolute;inset:0;display:none;align-items:center;justify-content:center;
+    color:var(--dim);font-size:12px;text-align:center;padding:20px;line-height:1.8;
+  }
+  .whud{
+    background:var(--panel);border:1px solid var(--line);padding:12px;margin-bottom:10px;
+    display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;
+  }
+  #wState{font-size:12px;color:var(--amber);letter-spacing:.1em;}
+  #wKcal{font-size:12px;color:var(--dim);text-align:right;}
+  #wBig{font-size:34px;font-family:'Arial Black',sans-serif;letter-spacing:.06em;}
+  #wSub{font-size:12px;color:var(--dim);text-align:right;}
+  .wcfg{display:flex;gap:8px;align-items:center;margin-bottom:10px;font-size:12px;color:var(--dim);}
+  .wcfg input{
+    width:64px;background:var(--bg);border:1px solid var(--line);color:var(--bone);
+    padding:8px 4px;font-size:15px;text-align:center;outline:none;border-radius:0;
+  }
+  .wcfg input:focus{border-color:var(--amber);}
+  .wbtns{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:6px;margin-bottom:6px;}
+  .wbtns button{
+    padding:13px 0;font-size:14px;border:1px solid var(--line);cursor:pointer;
+    background:var(--panel);color:var(--bone);letter-spacing:.08em;
+  }
+  .wbtns button:disabled{color:#55564F;cursor:default;}
+  #btnStart{background:var(--amber);border-color:var(--amber);color:#17181A;font-weight:700;}
+  #btnStart:disabled{background:var(--panel);border-color:var(--line);color:#55564F;}
+  #btnStop{color:var(--red);}
+
+  /* ---- settings ---- */
+  .set-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;font-size:13px;}
+  .set-row .lbl{color:var(--bone);}
+  .set-row .note{display:block;font-size:10px;color:var(--dim);margin-top:2px;}
+  .set-row input[type=number],.set-row input[type=time]{
+    background:var(--bg);border:1px solid var(--line);color:var(--bone);
+    padding:8px;font-size:15px;text-align:center;width:110px;outline:none;border-radius:0;
+  }
+  .set-row input:focus{border-color:var(--amber);}
+  .switch{position:relative;width:46px;height:26px;background:var(--bg);border:1px solid var(--line);cursor:pointer;}
+  .switch::after{content:"";position:absolute;top:2px;left:2px;width:20px;height:20px;background:var(--dim);transition:.15s;}
+  .switch.on{border-color:var(--amber);}
+  .switch.on::after{left:22px;background:var(--amber);}
+  .days{display:flex;gap:4px;margin:8px 0 4px;}
+  .day{
+    flex:1;text-align:center;padding:8px 0;font-size:12px;cursor:pointer;
+    background:var(--bg);border:1px solid var(--line);color:var(--dim);
+  }
+  .day.on{background:var(--amber);border-color:var(--amber);color:#17181A;font-weight:700;}
+  #nextRem{font-size:11px;color:var(--dim);margin-top:6px;}
+  .fine{font-size:10px;color:var(--dim);line-height:1.7;margin-top:8px;}
+
+  /* toast */
+  #toast{
+    position:fixed;top:14px;left:50%;transform:translateX(-50%) translateY(-80px);
+    background:var(--amber);color:#17181A;font-weight:700;font-size:14px;
+    padding:12px 20px;z-index:99;transition:transform .25s;letter-spacing:.06em;
+    box-shadow:0 4px 20px rgba(0,0,0,.5);max-width:90vw;
+  }
+  #toast.show{transform:translateX(-50%) translateY(0);}
 </style>
 </head>
 <body>
 <div class="hazard"></div>
+<div id="toast"></div>
 <div class="wrap">
   <div class="stencil eyebrow">WORK ORDER — 週3整備</div>
   <h1 class="stencil">壬生化計画</h1>
@@ -70,6 +155,29 @@
     <div class="stat"><b id="stWeek">0/3</b><span>今週</span></div>
     <div class="stat"><b id="stStreak">0</b><span>連続週</span></div>
     <div class="stat"><b id="stTotal">0</b><span>累計</span></div>
+    <div class="stat"><b id="stKcal">0</b><span>総kcal</span></div>
+  </div>
+
+  <div class="sec stencil">3Dトレーナー — フォームを見て一緒にやれ</div>
+  <div class="chips" id="chips"></div>
+  <div id="viewer">
+    <div id="fallback">3Dモデルの読込に失敗（オフライン？）<br>タイマー・記録機能はそのまま使えます。</div>
+    <div id="ovl"><div id="ovlBig" class="stencil"></div></div>
+  </div>
+  <div class="wcfg">
+    <span>目標/セット</span><input type="number" id="wTarget" inputmode="numeric">
+    <span id="wUnit">回</span>
+    <span style="margin-left:auto">3セット・休憩<b id="wRestLbl" style="color:var(--bone)">60</b>秒</span>
+  </div>
+  <div class="whud">
+    <div id="wState">待機中</div><div id="wKcal"></div>
+    <div id="wBig">—</div><div id="wSub">種目を選んで開始しろ</div>
+  </div>
+  <div class="wbtns">
+    <button id="btnStart" class="stencil">▶ 開始</button>
+    <button id="btnPause" disabled>停止</button>
+    <button id="btnSkip" disabled>次へ</button>
+    <button id="btnStop" disabled>中止</button>
   </div>
 
   <div class="sec stencil">本日の作業 — <span id="today"></span></div>
@@ -80,17 +188,45 @@
 
   <div class="sec stencil" id="histHead" style="display:none">整備記録</div>
   <div id="history"></div>
+
+  <div class="sec stencil">設定</div>
+  <div class="card">
+    <div class="set-row">
+      <span class="lbl">体重<span class="note">消費カロリー計算に使用</span></span>
+      <span><input type="number" id="cfgWeight" inputmode="decimal"> kg</span>
+    </div>
+    <div class="set-row">
+      <span class="lbl">セット間の休憩</span>
+      <span><input type="number" id="cfgRest" inputmode="numeric"> 秒</span>
+    </div>
+  </div>
+  <div class="card">
+    <div class="set-row">
+      <span class="lbl">リマインダー<span class="note">整備の時間に通知する</span></span>
+      <div class="switch" id="remSwitch"></div>
+    </div>
+    <div class="days" id="remDays"></div>
+    <div class="set-row">
+      <span class="lbl">時刻</span>
+      <input type="time" id="remTime">
+    </div>
+    <div id="nextRem"></div>
+    <div class="fine">※ 通知はこのアプリを開いている間に鳴る。iPhoneは「ホーム画面に追加」推奨。<br>※ 消費カロリーはMETs方式による推定値。</div>
+  </div>
 </div>
 
-<script>
+<script type="module">
+/* ================= data ================= */
 const EXERCISES = [
-  { id:"pushup", name:"腕立て伏せ",   unit:"回", target:"3セット×限界" },
-  { id:"squat",  name:"スクワット",   unit:"回", target:"3セット×15〜20" },
-  { id:"plank",  name:"プランク",     unit:"秒", target:"3セット×30〜60秒" },
-  { id:"pike",   name:"パイクプッシュ", unit:"回", target:"3セット×8〜12" },
-  { id:"crunch", name:"腹筋",         unit:"回", target:"3セット×15〜20" },
+  { id:"pushup", name:"腕立て伏せ",   unit:"回", target:"3セット×限界",       mode:"reps", def:10, tempo:3, met:8   },
+  { id:"squat",  name:"スクワット",   unit:"回", target:"3セット×15〜20",     mode:"reps", def:15, tempo:3, met:5   },
+  { id:"plank",  name:"プランク",     unit:"秒", target:"3セット×30〜60秒",   mode:"time", def:40,          met:3.3 },
+  { id:"pike",   name:"パイクプッシュ", unit:"回", target:"3セット×8〜12",     mode:"reps", def:10, tempo:3, met:8   },
+  { id:"crunch", name:"腹筋",         unit:"回", target:"3セット×15〜20",     mode:"reps", def:15, tempo:3, met:3.8 },
 ];
 const KEY = "mibu-training-log";
+const KEY_SET = "mibu-settings";
+const $ = id => document.getElementById(id);
 
 const todayStr = () => {
   const d = new Date();
@@ -106,8 +242,40 @@ let sessions = [];
 try { sessions = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch(e){ sessions = []; }
 const persist = () => { try{ localStorage.setItem(KEY, JSON.stringify(sessions)); }catch(e){ alert("保存に失敗しました"); } };
 
-// build exercise cards
-const exWrap = document.getElementById("exercises");
+let cfg = { weight:60, rest:60, remindOn:false, remindDays:[1,3,5], remindTime:"19:00" };
+try { cfg = Object.assign(cfg, JSON.parse(localStorage.getItem(KEY_SET) || "{}")); } catch(e){}
+const persistCfg = () => { try{ localStorage.setItem(KEY_SET, JSON.stringify(cfg)); }catch(e){} };
+
+/* METs: kcal/min = MET * 3.5 * kg / 200 */
+const kcalRate = ex => ex.met * 3.5 * cfg.weight / 200 / 60; // per second
+const kcalFor = sets => {
+  let k = 0;
+  EXERCISES.forEach(ex => (sets[ex.id]||[]).forEach(v => {
+    if (!v) return;
+    const sec = ex.mode === "time" ? v : v * ex.tempo;
+    k += kcalRate(ex) * sec;
+  }));
+  return Math.round(k*10)/10;
+};
+
+/* ================= audio ================= */
+let AC = null;
+const beep = (f=880, d=.08, g=.12, type="square") => {
+  try{
+    AC = AC || new (window.AudioContext||window.webkitAudioContext)();
+    if (AC.state === "suspended") AC.resume();
+    const o = AC.createOscillator(), v = AC.createGain();
+    o.type = type; o.frequency.value = f;
+    v.gain.setValueAtTime(g, AC.currentTime);
+    v.gain.exponentialRampToValueAtTime(.001, AC.currentTime+d);
+    o.connect(v); v.connect(AC.destination);
+    o.start(); o.stop(AC.currentTime+d);
+  }catch(e){}
+};
+const fanfare = () => { beep(523,.12); setTimeout(()=>beep(659,.12),140); setTimeout(()=>beep(784,.25),280); };
+
+/* ================= manual log cards ================= */
+const exWrap = $("exercises");
 EXERCISES.forEach(ex => {
   const card = document.createElement("div");
   card.className = "card";
@@ -119,12 +287,10 @@ EXERCISES.forEach(ex => {
     </div>`;
   exWrap.appendChild(card);
 });
+$("today").textContent = todayStr();
 
-document.getElementById("today").textContent = todayStr();
-
-const saveBtn = document.getElementById("saveBtn");
+const saveBtn = $("saveBtn");
 const inputs = () => [...document.querySelectorAll("input[data-ex]")];
-
 const refreshBtn = () => {
   const any = inputs().some(i => i.value !== "");
   saveBtn.disabled = !any;
@@ -145,18 +311,20 @@ const render = () => {
       cursor = d.toISOString().slice(0,10);
     } else break;
   }
-  const stW = document.getElementById("stWeek");
+  const stW = $("stWeek");
   stW.textContent = `${thisWeek}/3`;
   stW.classList.toggle("done", thisWeek >= 3);
-  document.getElementById("stStreak").textContent = streak;
-  document.getElementById("stTotal").textContent = total;
+  $("stStreak").textContent = streak;
+  $("stTotal").textContent = total;
+  const totalK = sessions.reduce((a,s)=>a+(s.kcal ?? kcalFor(s.sets)),0);
+  $("stKcal").textContent = Math.round(totalK);
 
   const best = Math.max(0, ...sessions.map(s => Math.max(0, ...(s.sets.pushup||[0]))));
-  document.getElementById("best").textContent =
+  $("best").textContent =
     best > 0 ? `腕立て自己ベスト：${best}回${best >= 20 ? " — 足上げに進む時期" : ""}` : "";
 
-  const hist = document.getElementById("history");
-  document.getElementById("histHead").style.display = sessions.length ? "" : "none";
+  const hist = $("history");
+  $("histHead").style.display = sessions.length ? "" : "none";
   hist.innerHTML = "";
   sessions.forEach(s => {
     const detail = EXERCISES.map(ex => {
@@ -164,9 +332,10 @@ const render = () => {
       const sum = arr.reduce((a,b)=>a+b,0);
       return sum > 0 ? `${ex.name.slice(0,4)} ${arr.join("/")}` : null;
     }).filter(Boolean).join("　");
+    const k = s.kcal ?? kcalFor(s.sets);
     const div = document.createElement("div");
     div.className = "hist";
-    div.innerHTML = `<div><div class="d">${s.date}</div><div class="detail">${detail}</div></div>`;
+    div.innerHTML = `<div><div class="d">${s.date} <span class="kcal">${k}kcal</span></div><div class="detail">${detail}</div></div>`;
     const del = document.createElement("button");
     del.textContent = "削除";
     del.onclick = () => {
@@ -184,7 +353,7 @@ saveBtn.onclick = () => {
   const sets = {};
   EXERCISES.forEach(ex => sets[ex.id] = [0,1,2].map(i =>
     Number(document.querySelector(`input[data-ex="${ex.id}"][data-set="${i}"]`).value) || 0));
-  const rec = { date: todayStr(), sets };
+  const rec = { date: todayStr(), sets, kcal: kcalFor(sets) };
   sessions = [rec, ...sessions.filter(s => s.date !== rec.date)];
   persist();
   inputs().forEach(i => i.value = "");
@@ -195,7 +364,384 @@ saveBtn.onclick = () => {
   render();
 };
 
+/* ================= workout engine ================= */
+let curEx = EXERCISES[0];
+const W = { active:false, paused:false, state:"idle", t:0, set:1, results:[], kcal:0, lastRep:-1, target:10 };
+
+const chips = $("chips");
+EXERCISES.forEach(ex => {
+  const b = document.createElement("button");
+  b.className = "chip stencil"; b.textContent = ex.name; b.dataset.id = ex.id;
+  b.onclick = () => { if (W.active) return; selectEx(ex); };
+  chips.appendChild(b);
+});
+const selectEx = ex => {
+  curEx = ex;
+  [...chips.children].forEach(c => c.classList.toggle("on", c.dataset.id === ex.id));
+  $("wTarget").value = ex.def;
+  $("wUnit").textContent = ex.unit;
+  $("wSub").textContent = `${ex.name} — ${ex.target}`;
+};
+
+const setBtns = () => {
+  $("btnStart").disabled = W.active;
+  $("btnPause").disabled = !W.active;
+  $("btnSkip").disabled  = !W.active;
+  $("btnStop").disabled  = !W.active;
+  $("btnPause").textContent = W.paused ? "再開" : "停止";
+};
+
+const hud = (state, big, sub) => {
+  $("wState").textContent = state;
+  $("wBig").textContent = big;
+  if (sub !== undefined) $("wSub").textContent = sub;
+  $("wKcal").textContent = W.active || W.kcal > 0 ? `≈ ${W.kcal.toFixed(1)} kcal` : "";
+};
+const ovl = (txt, rest=false) => {
+  const o = $("ovlBig");
+  o.style.display = txt === null ? "none" : "block";
+  if (txt !== null) o.textContent = txt;
+  o.classList.toggle("rest", rest);
+};
+
+const startWorkout = () => {
+  if (W.active) return;
+  beep(660,.06); // unlock audio on user gesture
+  W.active = true; W.paused = false; W.state = "count"; W.t = 0;
+  W.set = 1; W.results = []; W.kcal = 0; W.lastRep = -1; W.lastCnt = -1;
+  W.target = Math.max(1, Number($("wTarget").value) || curEx.def);
+  setBtns();
+};
+
+const fillInputs = () => {
+  W.results.forEach((r,i) => {
+    const inp = document.querySelector(`input[data-ex="${curEx.id}"][data-set="${i}"]`);
+    if (inp && r > 0) inp.value = r;
+  });
+  refreshBtn();
+};
+
+const finishWorkout = (aborted) => {
+  if (W.state === "work") {
+    const done = curEx.mode === "time" ? Math.floor(W.t) : Math.min(W.target, Math.floor(W.t/curEx.tempo));
+    if (done > 0) W.results.push(done);
+  }
+  W.active = false; W.paused = false; W.state = "idle";
+  fillInputs();
+  ovl(null); setBtns();
+  if (aborted) {
+    hud("中止", "—", `${curEx.name} — 途中までの分は記録欄に入れた`);
+  } else {
+    fanfare();
+    hud("任務完了", "DONE", `${curEx.name} 3セット — 記録欄に反映済み。保存を忘れるな`);
+    toast(`${curEx.name} 完了 — ≈${W.kcal.toFixed(1)}kcal 消費`);
+  }
+};
+
+const tick = (dt) => {
+  if (!W.active || W.paused) return;
+  W.t += dt;
+  const ex = curEx;
+  if (W.state === "count") {
+    const remain = 3 - Math.floor(W.t);
+    if (remain !== W.lastCnt) { W.lastCnt = remain; if (remain > 0) beep(520,.07); }
+    hud(`SET ${W.set}/3 — 準備`, "", ex.name);
+    ovl(remain > 0 ? remain : "GO");
+    if (W.t >= 3.6) { W.state = "work"; W.t = 0; W.lastRep = -1; beep(880,.12); }
+  }
+  else if (W.state === "work") {
+    W.kcal += kcalRate(ex) * dt;
+    if (ex.mode === "reps") {
+      const rep = Math.min(W.target, Math.floor(W.t / ex.tempo));
+      if (rep !== W.lastRep) { W.lastRep = rep; if (rep > 0) beep(880,.05); }
+      hud(`SET ${W.set}/3 — 作業中`, `${rep} / ${W.target} 回`,
+          `残り ${Math.max(0, Math.ceil(W.target*ex.tempo - W.t))} 秒`);
+      ovl(String(rep));
+      if (W.t >= W.target * ex.tempo) endSet(W.target);
+    } else {
+      const remain = Math.max(0, W.target - W.t);
+      hud(`SET ${W.set}/3 — キープ`, `${Math.ceil(remain)} 秒`, "フォームを崩すな");
+      ovl(String(Math.ceil(remain)));
+      if (Math.ceil(remain) <= 3 && Math.ceil(remain) !== W.lastRep) { W.lastRep = Math.ceil(remain); beep(520,.07); }
+      if (W.t >= W.target) endSet(W.target);
+    }
+  }
+  else if (W.state === "rest") {
+    const remain = Math.max(0, cfg.rest - W.t);
+    hud(`休憩 — 次は SET ${W.set}/3`, `${Math.ceil(remain)} 秒`, "呼吸を整えろ");
+    ovl(`休憩 ${Math.ceil(remain)}`, true);
+    if (Math.ceil(remain) <= 3 && Math.ceil(remain) !== W.lastRep) { W.lastRep = Math.ceil(remain); beep(520,.07); }
+    if (W.t >= cfg.rest) { W.state = "count"; W.t = 0; W.lastCnt = -1; }
+  }
+};
+
+const endSet = (result) => {
+  W.results.push(result);
+  beep(700,.1); setTimeout(()=>beep(700,.1),140);
+  if (W.set >= 3) { W.state = "done"; finishWorkout(false); }
+  else { W.set++; W.state = "rest"; W.t = 0; W.lastRep = -1; }
+};
+
+$("btnStart").onclick = startWorkout;
+$("btnPause").onclick = () => { if (!W.active) return; W.paused = !W.paused; setBtns(); if (W.paused) hud("一時停止中", "II", "再開ボタンで続行"); };
+$("btnSkip").onclick = () => {
+  if (!W.active || W.paused) return;
+  if (W.state === "rest") { W.t = cfg.rest; }
+  else if (W.state === "work") {
+    const done = curEx.mode === "time" ? Math.floor(W.t) : Math.min(W.target, Math.floor(W.t/curEx.tempo));
+    endSet(done);
+  }
+};
+$("btnStop").onclick = () => { if (W.active) finishWorkout(true); };
+
+/* ================= settings ================= */
+$("cfgWeight").value = cfg.weight;
+$("cfgRest").value = cfg.rest;
+$("wRestLbl").textContent = cfg.rest;
+$("cfgWeight").onchange = e => { cfg.weight = Math.max(20, Number(e.target.value)||60); e.target.value = cfg.weight; persistCfg(); render(); };
+$("cfgRest").onchange = e => { cfg.rest = Math.min(300, Math.max(10, Number(e.target.value)||60)); e.target.value = cfg.rest; $("wRestLbl").textContent = cfg.rest; persistCfg(); };
+
+/* ================= reminder ================= */
+const DAY_NAMES = ["月","火","水","木","金","土","日"];
+const DAY_VALS  = [1,2,3,4,5,6,0];
+const remDaysEl = $("remDays");
+DAY_NAMES.forEach((n,i) => {
+  const d = document.createElement("div");
+  d.className = "day"; d.textContent = n; d.dataset.v = DAY_VALS[i];
+  d.onclick = () => {
+    const v = DAY_VALS[i];
+    cfg.remindDays = cfg.remindDays.includes(v) ? cfg.remindDays.filter(x=>x!==v) : [...cfg.remindDays, v];
+    persistCfg(); drawReminder();
+  };
+  remDaysEl.appendChild(d);
+});
+$("remTime").value = cfg.remindTime;
+$("remTime").onchange = e => { cfg.remindTime = e.target.value || "19:00"; persistCfg(); drawReminder(); };
+$("remSwitch").onclick = () => {
+  cfg.remindOn = !cfg.remindOn;
+  persistCfg(); drawReminder();
+  if (cfg.remindOn && "Notification" in window && Notification.permission === "default")
+    Notification.requestPermission();
+};
+const nextReminder = () => {
+  if (!cfg.remindOn || !cfg.remindDays.length) return null;
+  const [hh,mm] = cfg.remindTime.split(":").map(Number);
+  for (let i=0;i<8;i++){
+    const d = new Date(); d.setDate(d.getDate()+i); d.setHours(hh,mm,0,0);
+    if (d > new Date() && cfg.remindDays.includes(d.getDay())) return d;
+  }
+  return null;
+};
+const drawReminder = () => {
+  $("remSwitch").classList.toggle("on", cfg.remindOn);
+  [...remDaysEl.children].forEach(d => d.classList.toggle("on", cfg.remindDays.includes(Number(d.dataset.v))));
+  const n = nextReminder();
+  $("nextRem").textContent = n
+    ? `次回: ${n.getMonth()+1}/${n.getDate()}(${"日月火水木金土"[n.getDay()]}) ${cfg.remindTime}`
+    : (cfg.remindOn ? "曜日を選択しろ" : "リマインダーは無効");
+};
+drawReminder();
+
+const toast = (msg) => {
+  const t = $("toast");
+  t.textContent = msg; t.classList.add("show");
+  clearTimeout(t._h); t._h = setTimeout(()=>t.classList.remove("show"), 4000);
+};
+setInterval(() => {
+  if (!cfg.remindOn) return;
+  const now = new Date();
+  const hm = `${String(now.getHours()).padStart(2,"0")}:${String(now.getMinutes()).padStart(2,"0")}`;
+  if (hm !== cfg.remindTime || !cfg.remindDays.includes(now.getDay())) return;
+  const stamp = todayStr()+" "+hm;
+  if (localStorage.getItem("mibu-rem-fired") === stamp) return;
+  try{ localStorage.setItem("mibu-rem-fired", stamp); }catch(e){}
+  toast("整備の時間だ。今日のぶんを記録しろ。");
+  beep(660,.15); setTimeout(()=>beep(880,.2),200);
+  if ("Notification" in window && Notification.permission === "granted")
+    new Notification("壬生化計画", { body:"整備の時間だ。今日のぶんを記録しろ。" });
+}, 15000);
+
+/* ================= 3D trainer ================= */
+let THREE = null, scene, camera, renderer, fig = null, camAngle = 0.6;
+try {
+  THREE = await import("three");
+} catch(e) {
+  $("fallback").style.display = "flex";
+}
+
+const buildFigure = () => {
+  const bone  = new THREE.MeshStandardMaterial({ color:0xE9E4D8, roughness:.55, metalness:.15 });
+  const amber = new THREE.MeshStandardMaterial({ color:0xF2A33C, roughness:.4,  metalness:.3 });
+  const dark  = new THREE.MeshStandardMaterial({ color:0x3A3D42, roughness:.6,  metalness:.2 });
+  const cap = (r,l,m) => { const g = new THREE.Mesh(new THREE.CapsuleGeometry(r,l,6,14), m); g.castShadow = true; return g; };
+
+  const root = new THREE.Group();
+
+  const pelvis = cap(.115,.1,dark); root.add(pelvis);
+
+  const spine = new THREE.Group(); spine.position.y = .08; root.add(spine);
+  const torso = cap(.135,.3,bone); torso.position.y = .24; spine.add(torso);
+  const chest = cap(.15,.12,bone); chest.position.y = .36; spine.add(chest);
+
+  const head = new THREE.Group(); head.position.y = .5; spine.add(head);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(.105,20,16), bone);
+  skull.position.y = .1; skull.castShadow = true; head.add(skull);
+  const visor = new THREE.Mesh(new THREE.BoxGeometry(.15,.035,.06), amber);
+  visor.position.set(0,.115,.09); head.add(visor);
+
+  const mkArm = (side) => {
+    const sh = new THREE.Group(); sh.position.set(.22*side,.42,0); spine.add(sh);
+    const pad = new THREE.Mesh(new THREE.SphereGeometry(.065,14,12), amber); pad.castShadow = true; sh.add(pad);
+    const up = cap(.05,.18,bone); up.position.y = -.14; sh.add(up);
+    const el = new THREE.Group(); el.position.y = -.28; sh.add(el);
+    const fo = cap(.043,.17,bone); fo.position.y = -.12; el.add(fo);
+    const hand = new THREE.Mesh(new THREE.SphereGeometry(.05,12,10), amber);
+    hand.position.y = -.25; hand.castShadow = true; el.add(hand);
+    return { sh, el };
+  };
+  const armL = mkArm(-1), armR = mkArm(1);
+
+  const mkLeg = (side) => {
+    const hip = new THREE.Group(); hip.position.set(.1*side,-.03,0); root.add(hip);
+    const th = cap(.07,.26,bone); th.position.y = -.2; hip.add(th);
+    const kn = new THREE.Group(); kn.position.y = -.42; hip.add(kn);
+    const sh = cap(.055,.26,bone); sh.position.y = -.19; kn.add(sh);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(.09,.055,.2), amber);
+    foot.position.set(0,-.41,.05); foot.castShadow = true; kn.add(foot);
+    return { hip, kn };
+  };
+  const legL = mkLeg(-1), legR = mkLeg(1);
+
+  return { root, spine, head, shL:armL.sh, elL:armL.el, shR:armR.sh, elR:armR.el,
+           hipL:legL.hip, knL:legL.kn, hipR:legR.hip, knR:legR.kn };
+};
+
+if (THREE) {
+  const viewer = $("viewer");
+  scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x1B1D20);
+  scene.fog = new THREE.Fog(0x1B1D20, 4.5, 9);
+
+  camera = new THREE.PerspectiveCamera(42, 1, .1, 30);
+
+  renderer = new THREE.WebGLRenderer({ antialias:true });
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  viewer.insertBefore(renderer.domElement, viewer.firstChild);
+
+  const resize = () => {
+    const w = viewer.clientWidth, h = viewer.clientHeight;
+    renderer.setSize(w, h);
+    renderer.setPixelRatio(Math.min(2, window.devicePixelRatio||1));
+    camera.aspect = w/h; camera.updateProjectionMatrix();
+  };
+  resize(); window.addEventListener("resize", resize);
+
+  scene.add(new THREE.HemisphereLight(0xE9E4D8, 0x17181A, .9));
+  const sun = new THREE.DirectionalLight(0xF2A33C, 1.6);
+  sun.position.set(2.4,3.4,2);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(1024,1024);
+  sun.shadow.camera.left = -2; sun.shadow.camera.right = 2;
+  sun.shadow.camera.top = 3;  sun.shadow.camera.bottom = -1;
+  scene.add(sun);
+  const fill = new THREE.DirectionalLight(0x8090B0, .5);
+  fill.position.set(-2,1.5,-2);
+  scene.add(fill);
+
+  const ground = new THREE.Mesh(
+    new THREE.CircleGeometry(3.2, 48),
+    new THREE.MeshStandardMaterial({ color:0x202226, roughness:.9 }));
+  ground.rotation.x = -Math.PI/2; ground.receiveShadow = true; scene.add(ground);
+  const grid = new THREE.GridHelper(6, 24, 0xF2A33C, 0x2C2E32);
+  grid.material.transparent = true; grid.material.opacity = .25; grid.position.y = .002;
+  scene.add(grid);
+
+  fig = buildFigure();
+  scene.add(fig.root);
+}
+
+/* --- procedural poses: phase 0..1 -> joint angles --- */
+const osc = t => (1 - Math.cos(2*Math.PI*t)) / 2;   // 0 -> 1 -> 0
+const HPI = Math.PI/2;
+
+const POSES = {
+  idle: (t, sec) => ({
+    y:.95 + .008*Math.sin(sec*1.6),
+    sh:.06, el:-.12, spine:.02*Math.sin(sec*1.6),
+  }),
+  squat: (t) => { const p = osc(t); return {
+    y:.95 - .33*p, spine:.5*p, headX:-.35*p,
+    sh:-1.25*p, el:-.15*p,
+    hip:-1.75*p, knee:1.95*p,
+  };},
+  pushup: (t) => { const p = osc(t); return {
+    rx:HPI, y:.48 - .14*p, spine:-.06, headX:-.95,
+    sh:-HPI + .95*p, el:-.95*p,
+    hip:.08, knee:.06,
+  };},
+  plank: (t, sec) => ({
+    rx:HPI, y:.45 + .012*Math.sin(sec*2.2), spine:-.04, headX:-.95,
+    sh:-HPI, el:0, hip:.08, knee:.06,
+  }),
+  pike: (t) => { const p = osc(t); return {
+    rx:.5, y:.8 - .1*p, spine:1.9, headX:-.55,
+    sh:-2.9, el:-(.1 + 1.05*p),
+    hip:.05, knee:.05,
+  };},
+  crunch: (t) => { const p = osc(t); return {
+    rx:-HPI, y:.16,
+    spine:.15 + .8*p, headX:.3 + .3*p,
+    sh:-2.7, el:-2.1, shZ:.55,
+    hip:-1.05, knee:1.85,
+  };},
+};
+
+const applyPose = (p) => {
+  fig.root.position.y = p.y ?? .95;
+  fig.root.rotation.x = p.rx ?? 0;
+  fig.spine.rotation.x = p.spine ?? 0;
+  fig.head.rotation.x = p.headX ?? 0;
+  const sh = p.sh ?? 0, el = p.el ?? 0, shZ = p.shZ ?? .08;
+  fig.shL.rotation.x = sh; fig.shR.rotation.x = sh;
+  fig.shL.rotation.z = -shZ; fig.shR.rotation.z = shZ;
+  fig.elL.rotation.x = el; fig.elR.rotation.x = el;
+  const hip = p.hip ?? 0, knee = p.knee ?? 0;
+  fig.hipL.rotation.x = hip; fig.hipR.rotation.x = hip;
+  fig.knL.rotation.x = knee; fig.knR.rotation.x = knee;
+};
+
+/* ================= main loop ================= */
+let last = performance.now();
+const loop = (now) => {
+  requestAnimationFrame(loop);
+  const dt = Math.min(.1, (now - last)/1000); last = now;
+  tick(dt);
+
+  if (!fig) return;
+  const sec = now/1000;
+  let pose;
+  if (W.active && !W.paused && W.state === "work") {
+    const phase = curEx.mode === "reps" ? (W.t % curEx.tempo) / curEx.tempo : sec*.4 % 1;
+    pose = POSES[curEx.id](phase, sec);
+  } else if (W.active && (W.state === "rest" || W.state === "count" || W.paused)) {
+    pose = POSES.idle(0, sec);
+  } else {
+    pose = POSES[curEx.id]((sec/2.8) % 1, sec);  // preview loop
+  }
+  applyPose(pose);
+
+  camAngle += dt*.12;
+  const target = pose.rx ? .45 : .8;
+  camera.position.set(Math.sin(camAngle)*2.7, 1.35, Math.cos(camAngle)*2.7);
+  camera.lookAt(0, target, 0);
+  renderer.render(scene, camera);
+};
+
+selectEx(EXERCISES[0]);
+setBtns();
 render();
+requestAnimationFrame(loop);
 </script>
 </body>
 </html>
