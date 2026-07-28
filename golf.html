@@ -73,10 +73,31 @@
   .chart svg{width:100%;height:140px;display:block;}
   .chart .cap{font-size:11px;color:var(--dim);text-align:center;margin-top:6px;letter-spacing:.1em;}
 
+  .cancelBtn{
+    width:100%;padding:10px 0;font-size:13px;margin-top:8px;cursor:pointer;
+    background:none;border:1px solid var(--line);color:var(--dim);letter-spacing:.14em;
+  }
+  .filters{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;}
+  .filters button{
+    padding:6px 12px;font-size:12px;cursor:pointer;
+    background:var(--panel);border:1px solid var(--line);color:var(--dim);
+  }
+  .filters button.on{background:var(--green);border-color:var(--green);color:#17181A;font-weight:700;}
   .drill{background:var(--panel);border:1px solid var(--line);padding:12px;margin-bottom:8px;}
-  .drill b{display:block;font-size:14px;margin-bottom:4px;}
-  .drill b span{color:var(--green);font-size:11px;margin-left:6px;}
-  .drill p{font-size:12px;color:var(--dim);line-height:1.7;}
+  .drill .dtop{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;}
+  .drill b{font-size:15px;line-height:1.4;}
+  .drill .tag{
+    display:inline-block;font-size:10px;color:var(--green);border:1px solid var(--green);
+    padding:2px 6px;letter-spacing:.1em;white-space:nowrap;
+  }
+  .drill p{font-size:12px;color:var(--dim);line-height:1.7;margin-top:6px;white-space:pre-wrap;}
+  .drill .video{display:inline-block;font-size:12px;color:var(--amber);margin-top:8px;text-decoration:none;border-bottom:1px solid var(--amber);}
+  .drill .foot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);}
+  .drill .cnt{font-size:11px;color:var(--dim);}
+  .drill .cnt b{font-size:15px;color:var(--amber);}
+  .drill .foot .btns{display:flex;gap:6px;}
+  .drill .foot button{background:none;border:1px solid var(--line);color:var(--dim);font-size:11px;padding:6px 10px;cursor:pointer;}
+  .drill .foot button.do{border-color:var(--green);color:var(--green);font-weight:700;}
 
   .advice{background:var(--panel);border-left:3px solid var(--amber);padding:12px;margin-bottom:10px;font-size:13px;line-height:1.8;}
   .advice b{color:var(--amber);}
@@ -100,6 +121,7 @@
   <div class="tabs stencil">
     <button data-tab="round" class="on">ラウンド</button>
     <button data-tab="practice">練習</button>
+    <button data-tab="drill">ドリル</button>
     <button data-tab="analysis">分析</button>
   </div>
 
@@ -150,11 +172,38 @@
       <button id="pSave" class="saveBtn stencil" disabled>練習を保存</button>
     </div>
 
-    <div class="sec stencil">おすすめドリル</div>
-    <div id="drills"></div>
-
     <div class="sec stencil" id="pHistHead">練習履歴</div>
     <div id="pHist"></div>
+  </div>
+
+  <!-- ドリル集 -->
+  <div id="tab-drill" class="hidden">
+    <div class="sec stencil">ドリルを登録</div>
+    <div class="card">
+      <div class="field"><label>ドリル名</label><input type="text" id="dName" placeholder="1m距離感ドリル"></div>
+      <div class="grid2">
+        <div class="field"><label>カテゴリ</label>
+          <select id="dCat">
+            <option value="">選択してください</option>
+            <option>ドライバー</option>
+            <option>アイアン</option>
+            <option>アプローチ</option>
+            <option>バンカー</option>
+            <option>パター</option>
+            <option>スイング作り</option>
+            <option>その他</option>
+          </select>
+        </div>
+        <div class="field"><label>参考動画URL（YouTube等）</label><input type="url" id="dUrl" placeholder="https://youtu.be/..."></div>
+      </div>
+      <div class="field"><label>やり方・ポイント</label><textarea id="dMemo" rows="3" placeholder="動画で言っていたコツ、球数、注意点など"></textarea></div>
+      <button id="dSave" class="saveBtn stencil" disabled>ドリルを保存</button>
+      <button id="dCancel" class="cancelBtn stencil hidden">編集をやめる</button>
+    </div>
+
+    <div class="sec stencil">マイドリル集</div>
+    <div class="filters stencil" id="dFilters"></div>
+    <div id="drillList"></div>
   </div>
 
   <!-- 分析 -->
@@ -182,19 +231,30 @@
 <script>
 const KEY_R = "golf-rounds";
 const KEY_P = "golf-practice";
+const KEY_D = "golf-drills";
 
 const todayStr = () => {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
 };
 
-let rounds = [], practices = [];
+let rounds = [], practices = [], drills = null;
 try { rounds = JSON.parse(localStorage.getItem(KEY_R) || "[]"); } catch(e){ rounds = []; }
 try { practices = JSON.parse(localStorage.getItem(KEY_P) || "[]"); } catch(e){ practices = []; }
+try { drills = JSON.parse(localStorage.getItem(KEY_D)); } catch(e){ drills = null; }
+if (!Array.isArray(drills)) {
+  // 初回のみサンプルを入れておく（自由に編集・削除OK）
+  drills = [
+    { id:1, name:"1m距離感ドリル", cat:"パター", url:"", memo:"1mを10球連続で入るまで帰らない。ショートパットの自信がスコアを守る。", count:0, last:"" },
+    { id:2, name:"キャリー落とし所ドリル", cat:"アプローチ", url:"", memo:"30/50/70ヤードでタオルを置き、キャリーで落とす練習。距離の引き出しを増やす。", count:0, last:"" },
+    { id:3, name:"ハーフスイング矯正", cat:"ドライバー", url:"", memo:"腰から腰の振り幅で芯に当てる練習を10球→フルスイング5球のセットを繰り返す。", count:0, last:"" },
+  ];
+}
 const persist = () => {
   try {
     localStorage.setItem(KEY_R, JSON.stringify(rounds));
     localStorage.setItem(KEY_P, JSON.stringify(practices));
+    localStorage.setItem(KEY_D, JSON.stringify(drills));
   } catch(e){ alert("保存に失敗しました"); }
 };
 
@@ -202,7 +262,7 @@ const persist = () => {
 document.querySelectorAll(".tabs button").forEach(btn => {
   btn.onclick = () => {
     document.querySelectorAll(".tabs button").forEach(b => b.classList.toggle("on", b === btn));
-    ["round","practice","analysis"].forEach(t =>
+    ["round","practice","drill","analysis"].forEach(t =>
       document.getElementById("tab-"+t).classList.toggle("hidden", t !== btn.dataset.tab));
     if (btn.dataset.tab === "analysis") renderAnalysis();
   };
@@ -219,6 +279,7 @@ const refreshBtns = () => {
   rSave.disabled = !rOk; rSave.classList.toggle("ready", rOk);
   const pOk = document.getElementById("pBalls").value !== "" || document.getElementById("pTheme").value !== "";
   pSave.disabled = !pOk; pSave.classList.toggle("ready", pOk);
+  refreshDrillBtn();
 };
 document.addEventListener("input", refreshBtns);
 document.addEventListener("change", refreshBtns);
@@ -327,16 +388,111 @@ const renderPractices = () => {
   });
 };
 
-// ドリル一覧（練習テーマの弱点に応じて並び替え）
-const DRILLS = [
-  { theme:"パター",     name:"1m距離感ドリル", desc:"1mを10球連続で入るまで帰らない。ショートパットの自信がスコアを守る。" },
-  { theme:"アプローチ", name:"キャリー落とし所ドリル", desc:"30/50/70ヤードでタオルを置き、キャリーで落とす練習。距離の引き出しを増やす。" },
-  { theme:"ドライバー", name:"ハーフスイング矯正", desc:"腰から腰の振り幅で芯に当てる練習を10球→フルスイング5球のセットを繰り返す。" },
-  { theme:"アイアン",   name:"ティーアップ打ち", desc:"低いティーに乗せてクリーンヒットの感覚を作る。ダフリ癖の矯正に効く。" },
-  { theme:"バンカー",   name:"砂ごと運ぶドリル", desc:"ボールの手前5cmにラインを引き、ラインごと砂を飛ばす。ボールを直接打たない感覚を養う。" },
-];
-document.getElementById("drills").innerHTML = DRILLS.map(d =>
-  `<div class="drill"><b>${d.name}<span>${d.theme}</span></b><p>${d.desc}</p></div>`).join("");
+// ---- ドリル集（登録・編集・削除・実施カウント） ----
+const dSave = document.getElementById("dSave");
+const dCancel = document.getElementById("dCancel");
+let editingId = null;   // 編集中のドリルid（nullなら新規）
+let drillFilter = "すべて";
+
+const refreshDrillBtn = () => {
+  const ok = document.getElementById("dName").value.trim() !== "";
+  dSave.disabled = !ok;
+  dSave.classList.toggle("ready", ok);
+};
+
+const clearDrillForm = () => {
+  ["dName","dUrl","dMemo"].forEach(id => document.getElementById(id).value = "");
+  document.getElementById("dCat").value = "";
+  editingId = null;
+  dSave.textContent = "ドリルを保存";
+  dCancel.classList.add("hidden");
+  refreshDrillBtn();
+};
+dCancel.onclick = clearDrillForm;
+
+dSave.onclick = () => {
+  if (dSave.disabled) return;
+  const data = {
+    name: document.getElementById("dName").value.trim(),
+    cat: document.getElementById("dCat").value,
+    url: document.getElementById("dUrl").value.trim(),
+    memo: document.getElementById("dMemo").value.trim(),
+  };
+  if (data.url && !/^https?:\/\//i.test(data.url)) data.url = "https://" + data.url;
+  if (editingId != null) {
+    drills = drills.map(d => d.id === editingId ? { ...d, ...data } : d);
+  } else {
+    drills = [{ id: Date.now(), count: 0, last: "", ...data }, ...drills];
+  }
+  persist();
+  clearDrillForm();
+  flash(dSave, "保存完了", "ドリルを保存");
+  renderDrills();
+};
+
+const renderDrills = () => {
+  // カテゴリフィルタ（登録済みカテゴリだけ表示）
+  const cats = ["すべて", ...new Set(drills.map(d => d.cat).filter(Boolean))];
+  if (!cats.includes(drillFilter)) drillFilter = "すべて";
+  const fWrap = document.getElementById("dFilters");
+  fWrap.innerHTML = "";
+  cats.forEach(c => {
+    const b = document.createElement("button");
+    b.textContent = c;
+    b.classList.toggle("on", c === drillFilter);
+    b.onclick = () => { drillFilter = c; renderDrills(); };
+    fWrap.appendChild(b);
+  });
+
+  const wrap = document.getElementById("drillList");
+  const list = drillFilter === "すべて" ? drills : drills.filter(d => d.cat === drillFilter);
+  if (!list.length) {
+    wrap.innerHTML = '<div class="empty">ドリルがありません。動画で見つけたドリルを登録しよう</div>';
+    return;
+  }
+  wrap.innerHTML = "";
+  list.forEach(d => {
+    const div = document.createElement("div");
+    div.className = "drill";
+    div.innerHTML = `
+      <div class="dtop">
+        <b>${esc(d.name)}</b>
+        ${d.cat ? `<span class="tag">${esc(d.cat)}</span>` : ""}
+      </div>
+      ${d.memo ? `<p>${esc(d.memo)}</p>` : ""}
+      ${d.url ? `<a class="video" href="${esc(d.url)}" target="_blank" rel="noopener">▶ 参考動画を見る</a>` : ""}
+      <div class="foot">
+        <div class="cnt">実施 <b>${d.count || 0}</b> 回${d.last ? `　最終 ${esc(d.last)}` : ""}</div>
+        <div class="btns">
+          <button class="do">やった！</button>
+          <button class="edit">編集</button>
+          <button class="del">削除</button>
+        </div>
+      </div>`;
+    div.querySelector(".do").onclick = () => {
+      drills = drills.map(x => x.id === d.id ? { ...x, count: (x.count || 0) + 1, last: todayStr() } : x);
+      persist(); renderDrills();
+    };
+    div.querySelector(".edit").onclick = () => {
+      editingId = d.id;
+      document.getElementById("dName").value = d.name;
+      document.getElementById("dCat").value = d.cat || "";
+      document.getElementById("dUrl").value = d.url || "";
+      document.getElementById("dMemo").value = d.memo || "";
+      dSave.textContent = "ドリルを更新";
+      dCancel.classList.remove("hidden");
+      refreshDrillBtn();
+      document.getElementById("tab-drill").scrollIntoView({ behavior: "smooth" });
+    };
+    div.querySelector(".del").onclick = () => {
+      if (!confirm(`「${d.name}」を削除しますか？`)) return;
+      drills = drills.filter(x => x.id !== d.id);
+      if (editingId === d.id) clearDrillForm();
+      persist(); renderDrills();
+    };
+    wrap.appendChild(div);
+  });
+};
 
 // 統計・分析
 const avg = arr => arr.length ? arr.reduce((a,b)=>a+b,0) / arr.length : null;
@@ -405,7 +561,7 @@ const renderAnalysis = () => {
     : '<div class="empty">ラウンドを記録すると弱点診断が表示されます</div>';
 };
 
-const renderAll = () => { renderStats(); renderRounds(); renderPractices(); renderAnalysis(); };
+const renderAll = () => { renderStats(); renderRounds(); renderPractices(); renderDrills(); renderAnalysis(); };
 renderAll();
 refreshBtns();
 </script>
