@@ -98,6 +98,17 @@
   .drill .foot .btns{display:flex;gap:6px;}
   .drill .foot button{background:none;border:1px solid var(--line);color:var(--dim);font-size:11px;padding:6px 10px;cursor:pointer;}
   .drill .foot button.do{border-color:var(--green);color:var(--green);font-weight:700;}
+  .drill .purpose{font-size:12px;color:var(--bone);margin-top:6px;}
+  .drill .purpose span{color:var(--green);font-size:10px;letter-spacing:.1em;margin-right:6px;}
+  .drill .body{display:none;margin-top:8px;border-top:1px dashed var(--line);padding-top:8px;}
+  .drill.open .body{display:block;}
+  .drill ol{margin:4px 0 0 20px;font-size:13px;line-height:1.9;}
+  .drill .lbl{font-size:10px;color:var(--green);letter-spacing:.14em;margin-top:8px;}
+  .drill .toggle{background:none;border:none;color:var(--amber);font-size:12px;cursor:pointer;margin-top:8px;padding:0;border-bottom:1px solid var(--amber);}
+  .io-note{font-size:12px;color:var(--dim);line-height:1.7;margin-bottom:10px;}
+  .io-btns{display:flex;gap:8px;}
+  .io-btns button{flex:1;padding:10px 0;font-size:13px;letter-spacing:.1em;cursor:pointer;background:var(--bg);border:1px solid var(--line);color:var(--bone);}
+  .io-btns button:active{border-color:var(--green);}
 
   .advice{background:var(--panel);border-left:3px solid var(--amber);padding:12px;margin-bottom:10px;font-size:13px;line-height:1.8;}
   .advice b{color:var(--amber);}
@@ -196,7 +207,9 @@
         </div>
         <div class="field"><label>参考動画URL（YouTube等）</label><input type="url" id="dUrl" placeholder="https://youtu.be/..."></div>
       </div>
-      <div class="field"><label>やり方・ポイント</label><textarea id="dMemo" rows="3" placeholder="動画で言っていたコツ、球数、注意点など"></textarea></div>
+      <div class="field"><label>目的（何を直すドリルか）</label><input type="text" id="dPurpose" placeholder="手打ち防止・下半身リード習得"></div>
+      <div class="field"><label>手順（1行に1ステップ）</label><textarea id="dSteps" rows="4" placeholder="右手一本でクラブを持つ&#10;30ヤード先の目標にキャリーで運ぶ&#10;10球×3セット"></textarea></div>
+      <div class="field"><label>コツ・注意点</label><textarea id="dMemo" rows="3" placeholder="動画で言っていた感覚の言葉、よくあるミスなど"></textarea></div>
       <button id="dSave" class="saveBtn stencil" disabled>ドリルを保存</button>
       <button id="dCancel" class="cancelBtn stencil hidden">編集をやめる</button>
     </div>
@@ -204,6 +217,16 @@
     <div class="sec stencil">マイドリル集</div>
     <div class="filters stencil" id="dFilters"></div>
     <div id="drillList"></div>
+
+    <div class="sec stencil">バックアップ / 取り込み</div>
+    <div class="card">
+      <p class="io-note">「書き出し」でドリル集をテキスト化（バックアップや機種変更用）。まとめてもらったデータを下に貼って「取り込み」すれば一括登録できます。</p>
+      <div class="field"><textarea id="ioText" rows="4" placeholder='[{"name":"ドリル名","cat":"パター","purpose":"...","steps":"手順1\n手順2","memo":"...","url":""}]'></textarea></div>
+      <div class="io-btns">
+        <button id="ioExport">書き出し</button>
+        <button id="ioImport">取り込み</button>
+      </div>
+    </div>
   </div>
 
   <!-- 分析 -->
@@ -401,7 +424,7 @@ const refreshDrillBtn = () => {
 };
 
 const clearDrillForm = () => {
-  ["dName","dUrl","dMemo"].forEach(id => document.getElementById(id).value = "");
+  ["dName","dUrl","dPurpose","dSteps","dMemo"].forEach(id => document.getElementById(id).value = "");
   document.getElementById("dCat").value = "";
   editingId = null;
   dSave.textContent = "ドリルを保存";
@@ -416,6 +439,8 @@ dSave.onclick = () => {
     name: document.getElementById("dName").value.trim(),
     cat: document.getElementById("dCat").value,
     url: document.getElementById("dUrl").value.trim(),
+    purpose: document.getElementById("dPurpose").value.trim(),
+    steps: document.getElementById("dSteps").value.trim(),
     memo: document.getElementById("dMemo").value.trim(),
   };
   if (data.url && !/^https?:\/\//i.test(data.url)) data.url = "https://" + data.url;
@@ -454,13 +479,21 @@ const renderDrills = () => {
   list.forEach(d => {
     const div = document.createElement("div");
     div.className = "drill";
+    const stepLines = (d.steps || "").split("\n").map(s => s.trim()).filter(Boolean);
+    const hasBody = stepLines.length || d.memo;
     div.innerHTML = `
       <div class="dtop">
         <b>${esc(d.name)}</b>
         ${d.cat ? `<span class="tag">${esc(d.cat)}</span>` : ""}
       </div>
-      ${d.memo ? `<p>${esc(d.memo)}</p>` : ""}
-      ${d.url ? `<a class="video" href="${esc(d.url)}" target="_blank" rel="noopener">▶ 参考動画を見る</a>` : ""}
+      ${d.purpose ? `<div class="purpose"><span>目的</span>${esc(d.purpose)}</div>` : ""}
+      ${hasBody ? `
+        <div class="body">
+          ${stepLines.length ? `<div class="lbl">手順</div><ol>${stepLines.map(s => `<li>${esc(s)}</li>`).join("")}</ol>` : ""}
+          ${d.memo ? `<div class="lbl">コツ・注意点</div><p>${esc(d.memo)}</p>` : ""}
+        </div>
+        <button class="toggle">＋ 詳細を開く</button>` : ""}
+      ${d.url ? `<br><a class="video" href="${esc(d.url)}" target="_blank" rel="noopener">▶ 参考動画を見る</a>` : ""}
       <div class="foot">
         <div class="cnt">実施 <b>${d.count || 0}</b> 回${d.last ? `　最終 ${esc(d.last)}` : ""}</div>
         <div class="btns">
@@ -469,6 +502,11 @@ const renderDrills = () => {
           <button class="del">削除</button>
         </div>
       </div>`;
+    const tg = div.querySelector(".toggle");
+    if (tg) tg.onclick = () => {
+      div.classList.toggle("open");
+      tg.textContent = div.classList.contains("open") ? "－ 詳細を閉じる" : "＋ 詳細を開く";
+    };
     div.querySelector(".do").onclick = () => {
       drills = drills.map(x => x.id === d.id ? { ...x, count: (x.count || 0) + 1, last: todayStr() } : x);
       persist(); renderDrills();
@@ -478,6 +516,8 @@ const renderDrills = () => {
       document.getElementById("dName").value = d.name;
       document.getElementById("dCat").value = d.cat || "";
       document.getElementById("dUrl").value = d.url || "";
+      document.getElementById("dPurpose").value = d.purpose || "";
+      document.getElementById("dSteps").value = d.steps || "";
       document.getElementById("dMemo").value = d.memo || "";
       dSave.textContent = "ドリルを更新";
       dCancel.classList.remove("hidden");
@@ -492,6 +532,43 @@ const renderDrills = () => {
     };
     wrap.appendChild(div);
   });
+};
+
+// ドリルの書き出し / 取り込み
+document.getElementById("ioExport").onclick = () => {
+  const out = drills.map(({ name, cat, url, purpose, steps, memo }) =>
+    ({ name, cat, url, purpose: purpose || "", steps: steps || "", memo: memo || "" }));
+  document.getElementById("ioText").value = JSON.stringify(out, null, 1);
+};
+document.getElementById("ioImport").onclick = () => {
+  const txt = document.getElementById("ioText").value.trim();
+  if (!txt) { alert("取り込むデータを貼り付けてください"); return; }
+  let arr;
+  try { arr = JSON.parse(txt); } catch(e){ alert("データの形式が正しくありません（JSON配列を貼り付けてください）"); return; }
+  if (!Array.isArray(arr)) arr = [arr];
+  const valid = arr.filter(x => x && typeof x === "object" && x.name);
+  if (!valid.length) { alert("取り込めるドリルがありませんでした"); return; }
+  const existing = new Set(drills.map(d => d.name));
+  let added = 0, skipped = 0;
+  valid.forEach((x, i) => {
+    if (existing.has(x.name)) { skipped++; return; }
+    let url = String(x.url || "").trim();
+    if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
+    drills.push({
+      id: Date.now() + i,
+      name: String(x.name),
+      cat: String(x.cat || ""),
+      url,
+      purpose: String(x.purpose || ""),
+      steps: String(x.steps || ""),
+      memo: String(x.memo || ""),
+      count: 0, last: "",
+    });
+    existing.add(x.name); added++;
+  });
+  persist(); renderDrills();
+  document.getElementById("ioText").value = "";
+  alert(`${added}件を取り込みました${skipped ? `（同名のため${skipped}件はスキップ）` : ""}`);
 };
 
 // 統計・分析
