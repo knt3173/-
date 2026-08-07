@@ -57,6 +57,12 @@
   .hist .d{font-size:13px;font-weight:700;}
   .hist .detail{font-size:11px;color:var(--dim);}
   .hist button{background:none;border:1px solid var(--line);color:var(--dim);font-size:11px;padding:4px 8px;cursor:pointer;}
+  .backup{display:flex;gap:8px;margin-bottom:8px;}
+  .backup button{
+    flex:1;background:var(--panel);border:1px solid var(--line);color:var(--dim);
+    font-size:13px;padding:10px 0;cursor:pointer;
+  }
+  .note{font-size:11px;color:var(--dim);line-height:1.6;}
 </style>
 </head>
 <body>
@@ -80,6 +86,17 @@
 
   <div class="sec stencil" id="histHead" style="display:none">整備記録</div>
   <div id="history"></div>
+
+  <div class="sec stencil">バックアップ</div>
+  <div class="backup">
+    <button id="exportBtn" class="stencil">書き出し</button>
+    <button id="importBtn" class="stencil">読み込み</button>
+    <input type="file" id="importFile" accept=".json,application/json" style="display:none">
+  </div>
+  <div class="note">
+    iPhoneのSafariは7日間開かないと記録を自動削除することがあります。
+    ホーム画面に追加して使うか、定期的に「書き出し」でバックアップしてください。
+  </div>
 </div>
 
 <script>
@@ -101,9 +118,66 @@ const weekKey = (s) => {
   return d.toISOString().slice(0,10);
 };
 
+// IndexedDB mirror — Safari may wipe localStorage (7-day ITP cap, storage
+// pressure), so every save goes to both and startup restores from whichever
+// side survived.
+const DB_NAME = "mibu-training", DB_STORE = "kv";
+const idbOpen = () => new Promise((res, rej) => {
+  const rq = indexedDB.open(DB_NAME, 1);
+  rq.onupgradeneeded = () => rq.result.createObjectStore(DB_STORE);
+  rq.onsuccess = () => res(rq.result);
+  rq.onerror = () => rej(rq.error);
+});
+const idbGet = async (key) => {
+  const db = await idbOpen();
+  return new Promise((res, rej) => {
+    const rq = db.transaction(DB_STORE).objectStore(DB_STORE).get(key);
+    rq.onsuccess = () => res(rq.result);
+    rq.onerror = () => rej(rq.error);
+  });
+};
+const idbSet = async (key, val) => {
+  const db = await idbOpen();
+  return new Promise((res, rej) => {
+    const tx = db.transaction(DB_STORE, "readwrite");
+    tx.objectStore(DB_STORE).put(val, key);
+    tx.oncomplete = () => res();
+    tx.onerror = () => rej(tx.error);
+  });
+};
+
+const isValidSession = (s) =>
+  s && typeof s.date === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s.date) &&
+  s.sets && typeof s.sets === "object";
+const mergeSessions = (a, b) => {
+  const map = new Map();
+  [...b, ...a].filter(isValidSession).forEach(s => map.set(s.date, s));
+  return [...map.values()].sort((x, y) => y.date.localeCompare(x.date));
+};
+
 let sessions = [];
 try { sessions = JSON.parse(localStorage.getItem(KEY) || "[]"); } catch(e){ sessions = []; }
-const persist = () => { try{ localStorage.setItem(KEY, JSON.stringify(sessions)); }catch(e){ alert("保存に失敗しました"); } };
+const persist = () => {
+  const json = JSON.stringify(sessions);
+  let ok = false;
+  try { localStorage.setItem(KEY, json); ok = true; } catch(e){}
+  idbSet(KEY, json).then(() => {}, () => { if (!ok) alert("保存に失敗しました"); });
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+};
+
+// restore records that survived only in IndexedDB
+idbGet(KEY).then(json => {
+  if (!json) return;
+  let saved = [];
+  try { saved = JSON.parse(json); } catch(e){ return; }
+  if (!Array.isArray(saved) || !saved.length) return;
+  const merged = mergeSessions(sessions, saved);
+  if (JSON.stringify(merged) !== JSON.stringify(sessions)) {
+    sessions = merged;
+    persist();
+    render();
+  }
+}, () => {});
 
 // build exercise cards
 const exWrap = document.getElementById("exercises");
@@ -192,6 +266,34 @@ saveBtn.onclick = () => {
   saveBtn.textContent = "記録完了";
   setTimeout(() => { saveBtn.classList.remove("flash"); saveBtn.textContent = "今日の記録を保存"; }, 1600);
   render();
+};
+
+document.getElementById("exportBtn").onclick = () => {
+  const blob = new Blob([JSON.stringify(sessions, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `mibu-training-log-${todayStr()}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+};
+
+const importFile = document.getElementById("importFile");
+document.getElementById("importBtn").onclick = () => importFile.click();
+importFile.onchange = () => {
+  const file = importFile.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => {
+    let saved;
+    try { saved = JSON.parse(reader.result); } catch(e){ alert("ファイルを読み込めませんでした"); return; }
+    if (!Array.isArray(saved) || !saved.some(isValidSession)) { alert("記録データが見つかりませんでした"); return; }
+    sessions = mergeSessions(sessions, saved);
+    persist();
+    render();
+    alert("記録を読み込みました");
+  };
+  reader.readAsText(file);
+  importFile.value = "";
 };
 
 render();
